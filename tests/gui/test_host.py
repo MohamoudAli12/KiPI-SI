@@ -295,6 +295,7 @@ def started(monkeypatch):
     monkeypatch.setattr(kipi_si_app, "setup_logging", lambda *a, **k: None)
     monkeypatch.setattr(single_instance, "claim", lambda: Guard())
     monkeypatch.setattr(kipi_si_app, "run", lambda **kw: got.update(kw) or 0)
+    monkeypatch.setattr(kipi_si_app, "run_standalone", lambda **kw: got.update(kw) or 0)
     return got
 
 
@@ -304,15 +305,30 @@ def test_from_a_terminal_kipi_si_is_standalone(started, board_file):
     assert main([str(board_file)]) == 0
     assert host.current() is Host.STANDALONE
     assert isinstance(started["source"], SnapshotFileSource)
-    # KiPI-SI's own colors, and KiCad's part models only if KiCad is installed (#130)
+    assert started["schematic"] is None
     from kipi_si.sources.kicad_ipc.source import KiCadPartModels
-    from kipi_si.core.viz.layer_colors import DEFAULT_COPPER
-    assert isinstance(started["tool"], KiCadPartModels)
-    assert started["tool"].layer_colors(None) == (dict(DEFAULT_COPPER), "KiPI-SI default colors")
+    assert started["board_tool"] is KiCadPartModels          # each board window's tool
 
     started.clear()
     assert main([]) == 0
-    assert started["source"] is None                    # opens files from the window
+    assert started["source"] is None and started["schematic"] is None   # the start screen
+    assert not started["new_schematic"]
+    started.clear()
+    assert main(["--schematic"]) == 0
+    assert started["new_schematic"] and started["schematic"] is None
+
+
+def test_standalone_board_windows_use_kicad_part_models(app, no_3d, monkeypatch):
+    # KiPI-SI's own colors, and KiCad's part models only if KiCad is installed (#130)
+    from kipi_si.gui import hub
+    from kipi_si.sources.kicad_ipc.source import KiCadPartModels
+    from kipi_si.core.viz.layer_colors import DEFAULT_COPPER
+    monkeypatch.setattr(hub, "_windows", [])
+    monkeypatch.setattr(hub, "board_tool", KiCadPartModels)
+    w = hub.open_board()
+    assert isinstance(w._tool, KiCadPartModels)
+    assert w._tool.layer_colors(None) == (dict(DEFAULT_COPPER), "KiPI-SI default colors")
+    w.close()
 
 
 def test_a_file_kipi_si_cannot_read_stops_it(started, tmp_path, capsys):

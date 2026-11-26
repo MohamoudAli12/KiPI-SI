@@ -277,10 +277,38 @@ def run(source=None, tool=None, snapshot=None, instance=None, connect=None) -> i
     if instance is not None:
         instance.listen(lambda: bring_to_front(win))
     code = app.exec()
+    task = getattr(win, "_task", None)
+    return _finish(code, instance, task is not None and task.isRunning())
+
+
+def run_standalone(source=None, schematic: Optional[str] = None, instance=None,
+                   board_tool=None, new_schematic: bool = False) -> int:
+    """KiPI-SI on its own, until its last window is closed: the start screen
+    (:mod:`kipi_si.gui.hub`), or straight to a board window showing ``source``'s board, a
+    schematic window with the file ``schematic``, or (``new_schematic``) an empty one. A
+    KiPI-SI started later brings the start screen to the front, through ``instance``.
+    ``board_tool`` makes each board window's InstalledTool."""
+    app = start_app()
+    from kipi_si.gui import hub
+
+    hub.board_tool = board_tool
+    if source is not None:
+        hub.open_board(source=source)
+    elif new_schematic and schematic is None:
+        hub.open_schematic()
+    elif schematic is None or hub.open_schematic(schematic) is None:
+        hub.show_hub()
+    log.info("Window open %.1f s after KiPI-SI started", time.monotonic() - STARTED)
+    if instance is not None:
+        instance.listen(hub.show_hub)
+    code = app.exec()
+    return _finish(code, instance, hub.busy())
+
+
+def _finish(code: int, instance, busy: bool) -> int:
     if instance is not None:
         instance.release()
-    task = getattr(win, "_task", None)
-    if task is not None and task.isRunning():
+    if busy:
         # A worker stuck in native code (e.g. a long direct solve) cannot be interrupted;
         # don't leave a zombie process behind KiCad.
         log.warning("Closing with a background task still running; forcing exit")

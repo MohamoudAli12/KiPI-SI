@@ -16,8 +16,8 @@ in at its die pad is
 with C_comp from the pad to ground. Ku and Kd go from the low state (Ku = 0, Kd = 1) to
 the high one over an edge. With two V-t waveforms per edge they are solved from both at
 once (2 equations, 2 unknowns, each sample: the fixture's current into the pad
-equals C_comp·dV/dt plus I); with one, Kd = 1 − Ku is assumed; with neither, [Ramp]'s
-20–80 % slew makes a linear edge.
+equals C_comp·dV/dt plus I); with one, Kd = 1 − Ku is assumed; with neither, [Ramp]
+makes a raised-cosine edge whose 20–80 % takes [Ramp]'s dt.
 
 A generic buffer (:func:`generic_driver`) is made the same way from a supply, an output
 resistance and an edge time, for a net with no IBIS model.
@@ -25,6 +25,7 @@ resistance and an edge time, for a net with no IBIS model.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -454,12 +455,13 @@ def _one_waveform(b: Buffer, w: Waveform, edge):
 
 
 def _ramp(b: Buffer, ramp, edge):
-    vcc = b.model.vcc(b.corner)
+    """A raised-cosine edge whose 20–80 % takes [Ramp]'s dt (IBIS: dV/dt is the 20–80 %
+    swing over the time it takes), so its full length is dt / RAISED_COSINE_20_80."""
     if ramp is None:
         tr = 1e-9
     else:
-        dv, dt = ramp
-        tr = dt / 0.6 * (0.6 * vcc / dv if dv else 1.0)
+        _dv, dt = ramp
+        tr = dt / RAISED_COSINE_20_80
     t = np.linspace(0, tr, 50)
     s = 0.5 - 0.5 * np.cos(np.pi * t / tr)
     ku = s if edge == "rise" else 1 - s
@@ -488,6 +490,16 @@ def _settle(t, ku, kd, edge):
 
 
 # ---------------------------------------------------------- generic buffers
+#: The 20–80 % share of a raised-cosine edge's 0–100 % time: (acos(−0.6) − acos(0.6))/π.
+#: A linear ramp's would be 0.6; taking that for a raised cosine makes the edge a third
+#: faster than meant.
+RAISED_COSINE_20_80 = (math.acos(-0.6) - math.acos(0.6)) / math.pi
+
+
+def edge_from_rise(rise_20_80_s: float) -> float:
+    """The 0–100 % edge of a generic driver whose 20–80 % edge is ``rise_20_80_s``."""
+    return rise_20_80_s / RAISED_COSINE_20_80
+
 def _linear_table(r_ohm: float, v_span: float, i_max: Optional[float] = None) -> Table:
     v = np.linspace(-v_span, 2 * v_span, 61)
     i = v / r_ohm
@@ -522,7 +534,7 @@ def generic_driver(vcc: float, r_out_ohm: float, edge_s: float, c_comp_f: float 
     up = _linear_table(r_out_ohm, vcc, imax)
     m.pullup = Table(up.x, {c: -v for c, v in up.y.items()})      # current out when high
     m.gnd_clamp, m.power_clamp = _clamps(vcc)
-    m.ramp_r = m.ramp_f = (0.6 * vcc, 0.6 * edge_s)
+    m.ramp_r = m.ramp_f = (0.6 * vcc, RAISED_COSINE_20_80 * edge_s)
     m.vinl, m.vinh = 0.35 * vcc, 0.65 * vcc
     return m
 

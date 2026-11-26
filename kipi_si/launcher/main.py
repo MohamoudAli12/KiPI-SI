@@ -1,6 +1,7 @@
 """The launcher: set up KiPI-SI's environment when it needs it, then start KiPI-SI in it.
 
-    python kipi_si_launcher.py [board]       # start KiPI-SI (setting up first if needed)
+    python kipi_si_launcher.py [file]        # start KiPI-SI (setting up first if needed):
+                                             # the start screen, or this board / schematic
     python kipi_si_launcher.py --setup       # change the setup (e.g. add PARDISO), then start
     python kipi_si_launcher.py --repair      # reinstall everything from scratch
     python kipi_si_launcher.py --reset       # delete KiPI-SI's environment; set up on next start
@@ -58,7 +59,9 @@ class Log:
 def parse(argv: Optional[List[str]]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="kipi_si_launcher", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("board", nargs="?", help="board file to open")
+    ap.add_argument("board", nargs="?",
+                    help="board or schematic (.kipi-sch.json) file to open; with none, the "
+                         "start screen offers Schematic and Board")
     what = ap.add_mutually_exclusive_group()
     what.add_argument("--setup", action="store_true", help="show the setup again")
     what.add_argument("--repair", action="store_true", help="reinstall from scratch")

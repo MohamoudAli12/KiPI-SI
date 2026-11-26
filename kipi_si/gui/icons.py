@@ -46,6 +46,13 @@ _PATHS: Dict[str, str] = {
              '2-2l1-12M9 7V4h6v3"/>',
     "file": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>'
             '<path d="M14 3v5h5"/>',
+    "home": '<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
+    # A resistor between two wires: the schematic editor.
+    "schematic": '<path d="M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4"/>',
+    # A chip with pins on a board: the board loader.
+    "board": '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8"'
+             ' height="8" rx="1"/><path d="M10 8V5M14 8V5M10 19v-3M14 19v-3M8 10H5M8 14H5'
+             'M19 10h-3M19 14h-3"/>',
 }
 
 _SIZE = 20                      # drawn at twice this for sharp edges on high-DPI screens

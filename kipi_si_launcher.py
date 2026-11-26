@@ -1,6 +1,6 @@
 """Start KiPI-SI on its own (standalone), setting it up the first time.
 
-    python kipi_si_launcher.py [board file]
+    python kipi_si_launcher.py [board or schematic file]   # none: the start screen
     python kipi_si_launcher.py --help        # setup options: --setup, --repair, --reset, ...
 
 The first start installs KiPI-SI's packages into an environment of its own (it asks first,

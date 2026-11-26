@@ -133,3 +133,34 @@ def test_touchstone_round_trip(tmp_path):
         net = touchstone.read(path)
         assert np.allclose(net.s, s, atol=1e-8)
         assert np.allclose(net.freqs_hz, f)
+
+
+def test_renormalize_refers_a_load_to_a_new_reference():
+    # A 1-port Z = 85 Ω load and a 2-port through, from 50 Ω to 42.5 Ω and back.
+    f = np.array([1e9, 2e9])
+    s50 = np.full((2, 1, 1), (85 - 50) / (85 + 50), complex)
+    s42 = sparams.renormalize(s50, 50.0, 42.5)
+    assert np.allclose(s42, (85 - 42.5) / (85 + 42.5))
+    rng = np.random.default_rng(1)
+    s = 0.3 * (rng.standard_normal((len(f), 4, 4)) + 1j * rng.standard_normal((len(f), 4, 4)))
+    s = (s + s.transpose(0, 2, 1)) / 2
+    back = sparams.renormalize(sparams.renormalize(s, 50.0, 42.5), 42.5, 50.0)
+    assert np.allclose(back, s)
+    assert sparams.renormalize(s, 50.0, 50.0) is s
+
+
+def test_terminate_closes_ports_with_their_loads():
+    """An ideal thru closed by Γ reflects Γ; a matched 2-port's far end closed by Γ shows
+    Γ at the near end through the line's delay, there and back."""
+    import numpy as np
+    from kipi_si.si import sparams
+    f = np.array([1e9, 2e9])
+    thru = np.zeros((2, 2, 2), complex)
+    thru[:, 0, 1] = thru[:, 1, 0] = 1
+    for g in (1.0, -1.0, 0.3 - 0.2j):
+        out = sparams.terminate(thru, [1], np.full((2, 1), g))
+        assert out.shape == (2, 1, 1) and np.allclose(out[:, 0, 0], g)
+    d = np.exp(-2j * np.pi * f * 1e-10)
+    line = np.zeros((2, 2, 2), complex)
+    line[:, 0, 1] = line[:, 1, 0] = d
+    assert np.allclose(sparams.terminate(line, [1], np.full((2, 1), 0.5))[:, 0, 0], 0.5 * d * d)

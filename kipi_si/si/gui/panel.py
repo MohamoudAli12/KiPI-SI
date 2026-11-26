@@ -224,6 +224,8 @@ class ChannelEditor(_Editor):
          "The return loss allowed up to Nyquist"),
         ("eye_h_v", "Eye mask height", 0, 10, 3, " V", 1.0, "The receiver's eye mask"),
         ("eye_w_ui", "Eye mask width", 0, 1, 2, " UI", 1.0, "The receiver's eye mask"),
+        ("tdr_ref_ohm", "TDR reference", 0, 1000, 1, " Ω", 1.0,
+         "The impedance the TDR is referred to: Zdiff for a pair, Z0 single-ended"),
     )
 
     def __init__(self, panel: "SIPanel", parent=None):
@@ -480,8 +482,10 @@ class ChannelEditor(_Editor):
 
     def _describe_proto(self, ch: Channel):
         p = ch.proto()
-        bits = [f"{p.rate_bps / 1e9:g} Gb/s", f"{'Zdiff' if p.diff else 'Z0'} "
-                f"{p.z_target_ohm:g} Ω", f"swing {p.swing_v:g} V",
+        # Custom is a pair or a single net as the channel's nets are; the others are fixed.
+        diff = ch.is_pair if ch.protocol == "custom" else p.diff
+        bits = [f"{p.rate_bps / 1e9:g} Gb/s", f"{'Zdiff' if diff else 'Z0'} "
+                f"{ch.z_target():g} Ω", f"swing {p.swing_v:g} V",
                 f"edge {p.rise_s * 1e12:g} ps", f"Rs {p.r_source_ohm:g} Ω",
                 f"Rt {p.r_term_ohm:g} Ω" if p.r_term_ohm < 1e5 else "unterminated"]
         if p.il_max_db is not None:
@@ -848,6 +852,9 @@ class SIPanel(QWidget, SolveTab):
              tip="The sweep's top; at the minimum, from the rate and edge")
         spin("df_hz", "Step", 0.1, 1000, 1, " MHz", 1e6, tip="The sweep's step (its inverse "
                                                               "is the time window)")
+        spin("tdr_span_s", "TDR plot to", 0, 1e6, 0, " ps", 1e-12, special="automatic",
+             tip="The TDR plot's time axis (round trip); at the minimum, the line and its "
+                 "far end. At most the sweep's time window (1 / step).")
         f.addRow(QLabel("<b>Quick Scan</b>"))
         spin("z_target_ohm", "Z0 target", 10, 200, 1, " Ω",
              tip="Single-ended nets' target impedance")

@@ -1,0 +1,13 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "bf78c924-59d5-446c-a32a-93ea6fe1d9e3")
+	(paper "A3")
+	(title_block
+		(title "${SHEETNAME}")
+		(date "CURRENT_DATE")
+		(rev "${REVISION}")
+	)
+	(lib_symbols)
+)

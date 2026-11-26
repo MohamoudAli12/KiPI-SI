@@ -1,0 +1,370 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "b0d59659-edce-4917-9e2c-ccdc2ba4811d")
+	(paper "A3")
+	(title_block
+		(title "${TITLE}")
+		(date "CURRENT_DATE")
+		(rev "${REVISION}")
+		(company "${COMPANY}")
+		(comment 1 "${COMMENT1}")
+	)
+	(lib_symbols)
+	(sheet
+		(at 68.58 57.15)
+		(size 35.56 40.64)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ad69fa0b-b825-4ca9-a9b2-d3827b7c36c0")
+		(property "Sheetname" "Power"
+			(at 68.58 56.4384 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "Power.kicad_sch"
+			(at 68.58 98.3746 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Project_Template"
+				(path "/b0d59659-edce-4917-9e2c-ccdc2ba4811d"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 134.62 57.15)
+		(size 53.34 40.64)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ec3da9ec-9875-4f6e-896a-d6572c049447")
+		(property "Sheetname" "MCU"
+			(at 134.62 56.4384 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "MCU.kicad_sch"
+			(at 134.62 98.3746 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Project_Template"
+				(path "/b0d59659-edce-4917-9e2c-ccdc2ba4811d"
+					(page "3")
+				)
+			)
+		)
+	)
+	(text_box "kdt_table:revision_history"
+		(exclude_from_sim no)
+		(at 303.53 35.56 0)
+		(size 105.41 30)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 0)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "fc955dde-eb6d-5627-95ae-e6b853a62a8a")
+	)
+	(text_box "kdt_table:toc"
+		(exclude_from_sim no)
+		(at 303.53 80 0)
+		(size 105.41 30)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 0)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "6a02a4f2-a344-542a-97a4-b451d191e48f")
+	)
+	(text_box "kdt_image:angled_top"
+		(exclude_from_sim no)
+		(at 40.64 120.65 0)
+		(size 190.5 110)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 0)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "e5ab6e1a-32f7-5f80-aab3-b8e2343878d2")
+	)
+	(text "Schematic Status: ${STAGE}"
+		(exclude_from_sim no)
+		(at 240 128 0)
+		(effects
+			(font
+				(size 4 4)
+				(thickness 0.8)
+				(bold yes)
+				(color 162 22 34 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "a9472ad1-ccf1-4d3b-bb6b-fe329f60897a")
+	)
+	(text "DRAFT - Very early stage of schematic, ignore details."
+		(exclude_from_sim no)
+		(at 240 138 0)
+		(effects
+			(font
+				(size 2.5 2.5)
+				(thickness 0.5)
+				(bold yes)
+				(color 140 140 140 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "3f6b6b67-c04b-49e3-a0b3-b200c8fb93d6")
+	)
+	(text "PRELIMINARY - Close to final schematic."
+		(exclude_from_sim no)
+		(at 240 145 0)
+		(effects
+			(font
+				(size 2.5 2.5)
+				(thickness 0.5)
+				(bold yes)
+				(color 140 140 140 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "47026934-485b-4a7f-b028-cd1606901609")
+	)
+	(text "CHECKED - Reviewed, ERC/DRC clean, ready for prototype."
+		(exclude_from_sim no)
+		(at 240 152 0)
+		(effects
+			(font
+				(size 2.5 2.5)
+				(thickness 0.5)
+				(bold yes)
+				(color 140 140 140 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "94cf43fa-4870-4786-9e0f-643e2fb45afe")
+	)
+	(text "RELEASED - A board with this schematic has been sent to production."
+		(exclude_from_sim no)
+		(at 240 159 0)
+		(effects
+			(font
+				(size 2.5 2.5)
+				(thickness 0.5)
+				(bold yes)
+				(color 140 140 140 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "1c422ee3-2275-4d3d-bc5e-3a33fd2cf3eb")
+	)
+	(text "Note styles (copy to any sheet):"
+		(exclude_from_sim no)
+		(at 40.64 237 0)
+		(effects
+			(font
+				(size 2.5 2.5)
+				(thickness 0.5)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "79bdf3ee-95f7-419e-a905-0c4d7dde5ac4")
+	)
+	(text_box "DESIGN NOTE:\nInformational design note."
+		(exclude_from_sim no)
+		(at 40.64 240 0)
+		(size 30.48 20.32)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 1)
+			(type solid)
+			(color 200 200 200 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2 2)
+				(color 0 0 0 1)
+			)
+			(justify left top)
+		)
+		(uuid "5205d3f5-ba28-4c55-a890-1c488fde4a37")
+	)
+	(text_box "DESIGN NOTE:\nDebug note."
+		(exclude_from_sim no)
+		(at 75.64 240 0)
+		(size 30.48 20.32)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 1)
+			(type solid)
+			(color 255 165 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2 2)
+				(color 0 0 0 1)
+			)
+			(justify left top)
+		)
+		(uuid "3068c340-367b-476f-9d62-9275f0410191")
+	)
+	(text_box "DESIGN NOTE:\nCautionary design note."
+		(exclude_from_sim no)
+		(at 110.64 240 0)
+		(size 30.48 20.32)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 1)
+			(type solid)
+			(color 250 236 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2 2)
+				(color 0 0 0 1)
+			)
+			(justify left top)
+		)
+		(uuid "d901097e-87b1-4af1-bb7d-3464d9a8b764")
+	)
+	(text_box "DESIGN NOTE:\nCritical design note."
+		(exclude_from_sim no)
+		(at 145.64 240 0)
+		(size 30.48 20.32)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 1.5)
+			(type solid)
+			(color 255 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.4)
+				(bold yes)
+				(color 255 0 0 1)
+			)
+			(justify left top)
+		)
+		(uuid "54985975-44db-4069-bdb9-2d51afec132f")
+	)
+	(text_box "LAYOUT NOTE:\nCritical layout guideline."
+		(exclude_from_sim no)
+		(at 180.64 240 0)
+		(size 30.48 20.32)
+		(margins 0.9525 0.9525 0.9525 0.9525)
+		(stroke
+			(width 1.5)
+			(type solid)
+			(color 0 0 255 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.4)
+				(bold yes)
+				(color 0 0 255 1)
+			)
+			(justify left top)
+		)
+		(uuid "05fd76eb-a323-48b9-9d12-df36103b7c1e")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

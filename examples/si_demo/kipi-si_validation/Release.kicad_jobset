@@ -1,0 +1,147 @@
+{
+  "jobs": [
+    {
+      "description": "Draft: schematic, netlist, BOM",
+      "id": "aa65a451-389b-5a73-852c-b8d415b9809f",
+      "type": "special_execute",
+      "settings": {
+        "description": "Draft: schematic, netlist, BOM",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage DRAFT",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    },
+    {
+      "description": "Preliminary: all documents, no ERC/DRC",
+      "id": "352ac41d-d142-56d4-aa2c-1cb9e2e0fb6c",
+      "type": "special_execute",
+      "settings": {
+        "description": "Preliminary: all documents, no ERC/DRC",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage PRELIMINARY",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    },
+    {
+      "description": "Checked: ERC/DRC + all outputs",
+      "id": "d79a949f-8c64-5b66-a46b-952f4c3c1968",
+      "type": "special_execute",
+      "settings": {
+        "description": "Checked: ERC/DRC + all outputs",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    },
+    {
+      "description": "Checked: default + every variant",
+      "id": "5e7a480a-2465-52ac-8210-5648dc922366",
+      "type": "special_execute",
+      "settings": {
+        "description": "Checked: default + every variant",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED --all-variants",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    },
+    {
+      "description": "Checked + visual diff vs last tag",
+      "id": "6581717f-863d-5519-83a4-ca94f247fa2a",
+      "type": "special_execute",
+      "settings": {
+        "description": "Checked + visual diff vs last tag",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED --diff",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    },
+    {
+      "description": "Release: bump version from CHANGELOG, archive",
+      "id": "7d9afa6e-1227-5f16-aabb-1044004f57fc",
+      "type": "special_execute",
+      "settings": {
+        "description": "Release: bump version from CHANGELOG, archive",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --release auto",
+        "ignore_exit_code": false,
+        "record_output": true,
+        "output_path": ""
+      }
+    }
+  ],
+  "meta": {
+    "version": 1
+  },
+  "outputs": [
+    {
+      "description": "Draft: schematic, netlist, BOM",
+      "id": "bf8b14d1-87fa-542e-870d-3a1ae70d8595",
+      "only": [
+        "aa65a451-389b-5a73-852c-b8d415b9809f"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    },
+    {
+      "description": "Preliminary: all documents, no ERC/DRC",
+      "id": "ef3a2034-c803-5536-af4d-a5c778c18595",
+      "only": [
+        "352ac41d-d142-56d4-aa2c-1cb9e2e0fb6c"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    },
+    {
+      "description": "Checked: ERC/DRC + all outputs",
+      "id": "c5cd2d1c-5d24-5a51-94ae-93e94e576561",
+      "only": [
+        "d79a949f-8c64-5b66-a46b-952f4c3c1968"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    },
+    {
+      "description": "Checked: default + every variant",
+      "id": "8529a6c5-4d30-598d-9d1b-849e831b65f0",
+      "only": [
+        "5e7a480a-2465-52ac-8210-5648dc922366"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    },
+    {
+      "description": "Checked + visual diff vs last tag",
+      "id": "c2ff376a-9740-5067-a227-162c195a9606",
+      "only": [
+        "6581717f-863d-5519-83a4-ca94f247fa2a"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    },
+    {
+      "description": "Release: bump version from CHANGELOG, archive",
+      "id": "ae41078f-7376-5b0e-a526-eafa823301c6",
+      "only": [
+        "7d9afa6e-1227-5f16-aabb-1044004f57fc"
+      ],
+      "settings": {
+        "output_path": "./Report/jobset-logs"
+      },
+      "type": "folder"
+    }
+  ]
+}

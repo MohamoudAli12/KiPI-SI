@@ -1,0 +1,112 @@
+(version 1)
+# Custom DRC rules (adapted from the KDT_Hierarchical_KiBot template, PCBWay standard capabilities).
+# Values follow a standard-cost 1 oz process; tighten or relax for the chosen fab.
+# Board Setup > Constraints still applies its own minimums on top of these rules.
+
+# ----------------------------------- Trace width and spacing -----------------------------------------
+
+(rule "Minimum Trace Width and Spacing (outer layer)"
+	(layer outer)
+	(condition "A.Type == 'track'")
+	(constraint track_width (min 0.15mm))
+	(constraint clearance (min 0.15mm)))
+
+(rule "Minimum Trace Width and Spacing (inner layer)"
+	(layer inner)
+	(condition "A.Type == 'track'")
+	(constraint track_width (min 0.15mm))
+	(constraint clearance (min 0.15mm)))
+
+# ----------------------------------- Drill / hole size -----------------------------------------------
+
+# Listed first so the via and pad rules below take precedence.
+(rule "Drill Hole Size (mechanical)"
+	(constraint hole_size (min 0.15mm) (max 6.3mm)))
+
+(rule "Minimum Via Diameter and Hole Size"
+	(condition "A.Type == 'via'")
+	(constraint hole_size (min 0.3mm))
+	(constraint via_diameter (min 0.5mm)))
+
+(rule "PTH Hole Size"
+	(condition "A.Type != 'via' && A.isPlated()")
+	(constraint hole_size (min 0.3mm) (max 6.35mm)))
+
+(rule "Minimum Non-plated Hole Size"
+	(condition "A.Type == 'pad' && !A.isPlated()")
+	(constraint hole_size (min 0.5mm)))
+
+(rule "Pad Annular Ring"
+	(condition "A.Type == 'pad' && A.isPlated()")
+	(constraint annular_width (min 0.15mm)))
+
+(rule "Minimum Castellated Hole Size"
+	(condition "A.Type == 'pad' && A.Fabrication_Property == 'Castellated pad'")
+	(constraint hole_size (min 0.6mm)))
+
+(rule "Minimum Plated Slot Width"
+	(condition "A.Hole_Size_X != A.Hole_Size_Y && A.isPlated()")
+	(constraint hole_size (min 0.5mm)))
+
+(rule "Minimum Non-plated Slot Width"
+	(condition "A.Hole_Size_X != A.Hole_Size_Y && !A.isPlated()")
+	(constraint hole_size (min 0.8mm)))
+
+# ----------------------------------- Clearance -------------------------------------------------------
+
+(rule "Hole to Hole Clearance (different nets)"
+	(condition "A.Net != B.Net")
+	(constraint hole_to_hole (min 0.5mm)))
+
+(rule "Via to Via Clearance (same net)"
+	(condition "A.Type == 'via' && B.Type == 'via' && A.Net == B.Net")
+	(constraint hole_to_hole (min 0.254mm)))
+
+(rule "Via to Track Clearance"
+	(condition "A.Type == 'via' && B.Type == 'track'")
+	(constraint hole_clearance (min 0.254mm)))
+
+(rule "Pad to Pad Clearance (different nets)"
+	(condition "A.Type == 'pad' && B.Type == 'pad' && A.Net != B.Net")
+	(constraint clearance (min 0.2mm)))
+
+(rule "PTH to Track Clearance"
+	(condition "A.isPlated() && A.Type != 'via' && B.Type == 'track'")
+	(constraint hole_clearance (min 0.33mm)))
+
+(rule "NPTH to Track Clearance"
+	(condition "A.Pad_Type == 'NPTH, mechanical' && B.Type == 'track'")
+	(constraint hole_clearance (min 0.254mm)))
+
+(rule "NPTH to Copper Clearance"
+	(condition "A.Pad_Type == 'NPTH, mechanical' && B.Type != 'track'")
+	(constraint hole_clearance (min 0.2mm)))
+
+# ----------------------------------- Board outline ---------------------------------------------------
+
+(rule "Copper to Routed Edge"
+	(condition "A.Type == 'track' || A.Type == 'zone'")
+	(constraint edge_clearance (min 0.3mm)))
+
+# ----------------------------------- Silkscreen ------------------------------------------------------
+
+(rule "Minimum Silkscreen Text"
+	(layer "?.Silkscreen")
+	(constraint text_thickness (min 0.15mm))
+	(constraint text_height (min 0.8mm)))
+
+(rule "Pad to Silkscreen"
+	(layer outer)
+	(condition "A.Type == 'pad' && (B.Type == 'text' || B.Type == 'graphic')")
+	(constraint silk_clearance (min 0.15mm)))
+
+# ----------------------------------- Courtyard exceptions --------------------------------------------
+
+# Test points and fiducials may sit inside other parts' courtyards.
+(rule "Test Point Courtyard Exclusion"
+	(condition "A.Reference == 'TP*'")
+	(constraint courtyard_clearance (min -1mm)))
+
+(rule "Fiducial Courtyard Exclusion"
+	(condition "A.Reference == 'FID*' || A.Reference == 'FM*'")
+	(constraint courtyard_clearance (min -1mm)))

@@ -81,7 +81,9 @@ def test_ibis_buffer_is_50_ohms(ibs):
     i, _ = b.drive(np.array([3.3]), 0.0, 1.0)
     assert float(i[0]) == pytest.approx(0.066, rel=0.02)
     assert b.c_comp == pytest.approx(2e-12)
-    assert 0.3e-9 < b.edge_time("rise") < 1.0e-9
+    # [Ramp] 1.98 V (60 % of 3.3) in 0.5 ns: 20–80 % in 0.5 ns, a raised cosine 0–100 %
+    # in 0.5 ns / 0.41.
+    assert b.edge_time("rise") == pytest.approx(0.5e-9 / ibis.RAISED_COSINE_20_80)
 
 
 def test_generic_driver_dc():
@@ -107,6 +109,26 @@ def _line_y(z0, er, length_mm, freqs):
     ckt.add_port("1", "a")
     ckt.add_port("2", "b")
     return ckt.solve_y(freqs), length_mm / v
+
+
+def _rise_20_80(t, v):
+    lo, hi = v[0], v[-1]
+    a = np.interp(lo + 0.2 * (hi - lo), v, t)
+    b = np.interp(lo + 0.8 * (hi - lo), v, t)
+    return b - a
+
+
+def test_ramp_edge_takes_its_dt_from_20_to_80_percent():
+    """IBIS [Ramp] is the 20–80 % swing over the time it takes: the edge made from it (a
+    raised cosine) must take that time from 20 to 80 %, not a third less."""
+    m = ibis.generic_driver(1.0, 50.0, 100e-12)
+    m.ramp_r = (0.6, 40e-12)                     # 20–80 % in 40 ps
+    t, ku = ibis.buffer(m).ku_r
+    assert _rise_20_80(t, ku) == pytest.approx(40e-12, rel=0.02)
+    # A generic driver's edge_s is its 0–100 %; edge_from_rise gives one a 20–80 % rise.
+    t, ku = ibis.buffer(ibis.generic_driver(1.0, 50.0, ibis.edge_from_rise(40e-12))).ku_r
+    assert _rise_20_80(t, ku) == pytest.approx(40e-12, rel=0.02)
+    assert t[-1] == pytest.approx(ibis.edge_from_rise(40e-12))
 
 
 def test_transient_matched_line():
@@ -235,6 +257,42 @@ def test_isi_and_dfe():
     com_raw, _, _ = eyes.com(p, 1e-12, 0, 0, 1e-3)
     com_dfe, _, _ = eyes.com(p, 1e-12, 0, 0, 1e-3, eq=eyes.Equalizer(dfe_taps=1))
     assert com_dfe > com_raw > 0
+
+
+def _smooth_pulse(spui=64, ui=1e-10):
+    """A pulse with raised-cosine edges half a UI long: no ISI at its middle, but its
+    tail one UI on is the next bit's edge across the crossings."""
+    t = np.arange(40 * spui) * ui / spui
+    x = t / ui - 4.0                                  # the pulse rises over 0–0.5 UI
+    v = np.clip(np.minimum(x, 1.5 - x) / 0.5, 0.0, 1.0)
+    return eyes.Pulse(t, 0.5 - 0.5 * np.cos(np.pi * v), ui, spui)
+
+
+def test_dfe_taps_are_held_from_the_sampling_instant():
+    """A DFE takes its taps at the sampling instant and holds them over the UI: with no
+    post-cursor there it changes nothing, rather than cancelling the edges near the
+    crossings (which bent the eye and read it wider than the raw one)."""
+    p = _smooth_pulse()
+    raw = eyes.statistical_eye(p, 1e-12)
+    dfe = eyes.statistical_eye(p, 1e-12, eq=eyes.Equalizer(dfe_taps=2))
+    assert np.allclose(eyes.dfe_weights(p, eyes.Equalizer(dfe_taps=2)), 0.0, atol=1e-9)
+    assert dfe.width_ui == pytest.approx(raw.width_ui)
+    assert np.allclose(dfe.density, raw.density)
+
+
+def test_waveform_eye_takes_the_dfe():
+    p = _ideal_pulse()
+    p.v[5 * p.spui:6 * p.spui] = 0.3             # one post-cursor of 0.3
+    eq = eyes.Equalizer(dfe_taps=1)
+    assert eyes.dfe_weights(p, eq) == pytest.approx([0.3])
+    bits = eyes.prbs(7, 508)
+    up = np.zeros(len(bits) * p.spui)
+    up[::p.spui] = bits
+    wv = np.convolve(up, p.v)[:len(up)]
+    t = np.arange(len(wv)) * p.ui_s / p.spui
+    assert eyes.waveform_eye(t, wv, p.ui_s).height_v == pytest.approx(0.7, abs=0.02)
+    fixed = wv - eyes.dfe_feedback(bits, p, eq)
+    assert eyes.waveform_eye(t, fixed, p.ui_s).height_v == pytest.approx(1.0, abs=0.02)
 
 
 def test_eye_contours_and_bathtub():

@@ -34,7 +34,8 @@ def test_single_ended_channel(board):
 
 def test_pair_channel(board):
     r = solve_channel(board, _setup(new_channel("USB_P", "USB_N")), "USB_P/USB_N")
-    assert r.mm.shape[1:] == (4, 4) and r.z_ref == 100.0
+    # The TDR is referred to the interface's target (USB 2.0: 90 Ω), not a fixed 100 Ω.
+    assert r.mm.shape[1:] == (4, 4) and r.z_ref == 90.0
     k = int(np.argmin(abs(r.freqs - r.nyquist_hz)))
     assert -1 < r.il_db[k] < 0
     assert r.conv_db[r.freqs <= r.nyquist_hz].max() < -20
@@ -44,6 +45,16 @@ def test_pair_channel(board):
     assert r.eye.width_ui > 0.7
     assert {"RX diff", "TX diff"} <= set(r.waves.v)
     assert r.status != FAIL
+
+
+def test_custom_targets_50_ohm_single_ended_and_100_ohm_a_pair(board):
+    se = new_channel("CLK", protocol="custom")
+    pair = new_channel("USB_P", "USB_N", protocol="custom")
+    assert (se.z_target(), pair.z_target()) == (50.0, 100.0)
+    assert new_channel("CLK", protocol="ddr4_dq").z_target() == 40.0   # the interface's
+    r = solve_channel(board, _setup(se), "CLK")
+    imp = next(c for c in r.checks if c.check == "impedance")
+    assert "target 50 Ω" in imp.text and r.z_ref == 50.0
 
 
 def test_unknown_channel_and_net(board):
@@ -129,7 +140,7 @@ def test_tdr_note_names_a_source_termination():
     from kipi_si.sources.kicad_pcb.reader import read_board
     pcb = Path(__file__).resolve().parents[2] / "examples" / "si_demo" / "si_demo.kicad_pcb"
     snap = read_board(pcb)
-    chan = SimpleNamespace(net_delay=lambda n: {"CLK_GOOD": 15.5e-12}.get(n, 400e-12))
+    chan = SimpleNamespace(net_delay=lambda n, diff=False: {"CLK_GOOD": 15.5e-12}.get(n, 400e-12))
     ch = new_channel("CLK_GOOD", "", "cmos")
     note = _tdr_note(snap, ch, chan, ["CLK_GOOD", "CLK_GOOD_R"], "U1")
     assert "R1 (33 Ω) from 31 ps" in note and "plus 33 Ω" in note

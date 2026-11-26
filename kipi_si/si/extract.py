@@ -94,7 +94,8 @@ class SectionInfo:
     z0: List[float]                    # each conductor's own Z0 (others at 0 V)
     zdiff: Optional[float] = None       # a coupled pair's
     length_mm: float = 0.0
-    delay_s: float = 0.0
+    delay_s: float = 0.0                # the first conductor's, the others at 0 V
+    delay_diff_s: Optional[float] = None  # a coupled pair's differential (odd mode)
 
 
 @dataclass
@@ -106,17 +107,21 @@ class Channel:
     vias: List[str] = field(default_factory=list)
     pads: Dict[str, Hashable] = field(default_factory=dict)        # pad id -> node key
     series: List[str] = field(default_factory=list)
+    shunts: List[str] = field(default_factory=list)                 # parts to ground
     notes: List[str] = field(default_factory=list)
 
     def net_length(self, net: str) -> float:
         return sum(s.length_mm for sec in self.sections for s in sec.segs if s.net == net)
 
-    def net_delay(self, net: str) -> float:
+    def net_delay(self, net: str, diff: bool = False) -> float:
+        """The net's delay along its sections; ``diff``: as a differential signal sees
+        it (a coupled pair section's odd-mode delay, where the net is in one)."""
         out = 0.0
         for sec in self.sections:
+            d = sec.delay_diff_s if diff and sec.delay_diff_s is not None else sec.delay_s
             for s in sec.segs:
                 if s.net == net:
-                    out += sec.delay_s * (s.length_mm / max(sec.length_mm, 1e-9))
+                    out += d * (s.length_mm / max(sec.length_mm, 1e-9))
         return out
 
 
@@ -491,19 +496,70 @@ def series_parts(snap: BoardSnapshot, nets: Sequence[str],
         all_pads = [p for p in snap.pads if p.footprint == fp.reference and p.net]
         if len(all_pads) != 2 or len(nets_here) != 2:
             continue
-        kind = re.match(r"[A-Za-z]+", fp.reference)
-        kind = kind.group(0).upper() if kind else ""
-        if kind in ("R", "RN"):
-            k = "R"
-        elif kind == "C":
-            k = "C"
-        elif kind in ("L", "FB", "FL"):
-            k = "L"
-        else:
+        k = _part_kind(fp.reference)
+        if not k:
             continue
         a, b = sorted(nets_here)
         out.append((fp.reference, k, part_value(fp), f"{a}|{b}"))
     return out
+
+
+def _part_kind(ref: str) -> str:
+    """"R", "C" or "L" for a resistor's, capacitor's or inductor's (ferrite's) reference,
+    else ""."""
+    kind = re.match(r"[A-Za-z]+", ref)
+    kind = kind.group(0).upper() if kind else ""
+    if kind in ("R", "RN"):
+        return "R"
+    if kind == "C":
+        return "C"
+    if kind in ("L", "FB", "FL"):
+        return "L"
+    return ""
+
+
+def shunt_parts(snap: BoardSnapshot, nets: Sequence[str],
+                not_fitted: Sequence[str] = ()) -> List[Tuple[str, str, str, str]]:
+    """Two-pin R, C, L or ferrite parts from a net of ``nets`` to ground or a supply (AC
+    ground: a termination, a pull-up or pull-down, a filter capacitor): (reference, kind,
+    value text, the net of ``nets`` it is on); none of ``not_fitted``."""
+    from kipi_si.core.model.nets import is_ground_name, is_power_name
+    want = set(nets)
+    out = []
+    for fp in snap.footprints:
+        if fp.reference in not_fitted:
+            continue
+        k = _part_kind(fp.reference)
+        if not k:
+            continue
+        pads = [p for p in snap.pads if p.footprint == fp.reference and p.net]
+        if len(pads) != 2:
+            continue
+        on = [p.net for p in pads if p.net in want]
+        other = [p.net for p in pads if p.net not in want]
+        if len(on) == 1 and len(other) == 1 and (is_ground_name(other[0])
+                                                 or is_power_name(other[0])):
+            out.append((fp.reference, k, part_value(fp), on[0]))
+    return out
+
+
+def _add_part(ch: "Channel", ckt: Circuit, ref: str, kind: str, value: str, a, b) -> None:
+    """Part ``ref`` (kind "R", "C" or "L", its value text) between nodes ``a`` and ``b``
+    (None: ground)."""
+    v = parse_value(value)
+    if v is None:
+        ch.notes.append(f"{ref}: cannot read the value {value!r}, nor a Val field; taken "
+                        "as a short")
+        ckt.add_r(a, b, 1e-3, ref)
+    elif kind == "R":
+        ckt.add_r(a, b, max(v, 1e-3), ref)
+    elif kind == "C":
+        esl = 0.5e-9
+        ckt.add_z(a, b,
+                  lambda f, c=v, l=esl: 0.02 + 2j * math.pi * f * l + 1 / (2j * math.pi * f * c),
+                  ref)
+    else:
+        ckt.add_l(a, b, v, 0.05, ref)
 
 
 def follow_series(snap: BoardSnapshot, net: str, limit: int = 4,
@@ -598,23 +654,16 @@ def build_channel(board: SIBoard, groups: Sequence[Sequence[str]], opts: BuildOp
         pads = [p for p in snap.pads if p.footprint == ref and p.net]
         pa = next(p for p in pads if p.net == a)
         pb = next(p for p in pads if p.net == b)
-        v = parse_value(value)
-        if v is None:
-            ch.notes.append(f"{ref}: cannot read the value {value!r}, nor a Val field; taken "
-                            "as a short")
-            ckt.add_r(("pad", pa.id), ("pad", pb.id), 1e-3, ref)
-        elif kind == "R":
-            ckt.add_r(("pad", pa.id), ("pad", pb.id), max(v, 1e-3), ref)
-        elif kind == "C":
-            esl = 0.5e-9
-            ckt.add_z(("pad", pa.id), ("pad", pb.id),
-                      lambda f, c=v, l=esl: 0.02 + 2j * math.pi * f * l + 1 / (2j * math.pi * f * c),
-                      ref)
-        else:
-            ckt.add_l(("pad", pa.id), ("pad", pb.id), v, 0.05, ref)
+        _add_part(ch, ckt, ref, kind, value, ("pad", pa.id), ("pad", pb.id))
         nodes.used_pads[pa.id] = pa
         nodes.used_pads[pb.id] = pb
         ch.series.append(ref)
+    for ref, kind, value, net in shunt_parts(snap, nets, opts.not_fitted):
+        pad = next(p for p in snap.pads if p.footprint == ref and p.net == net)
+        if pad.id not in nodes.used_pads:           # no copper of the channel reaches it
+            continue
+        _add_part(ch, ckt, ref, kind, value, ("pad", pad.id), None)
+        ch.shunts.append(ref)
     ch.pads = {pid: ("pad", pid) for pid in nodes.used_pads}
     return ch
 
@@ -722,7 +771,9 @@ def _add_section(ch: Channel, board: SIBoard, nodes: _Nodes, cut: _SectionCut,
     at = {s.net: i for s, i in zip(segs, order)}
     for p, n in pairs:
         if p in at and n in at:
-            info.zdiff = lp.pair(at[p], at[n])["zdiff"]
+            modes = lp.pair(at[p], at[n])
+            info.zdiff = modes["zdiff"]
+            info.delay_diff_s = modes["td_odd"] * length
             break
     ch.sections.append(info)
 

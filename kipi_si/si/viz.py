@@ -65,7 +65,7 @@ def channel_overlay(snap, result) -> Optional[CouplingOverlay]:
     if result is None or not result.sections:
         return None
     ch = result.channel
-    target = ch.proto().z_target_ohm
+    target = ch.z_target()
     pair = bool(ch.partner)
     segs, vals, widths, spans = [], [], [], []
     for sec in result.sections:

@@ -42,6 +42,36 @@ def z_from_s(s: np.ndarray, z0=50.0) -> np.ndarray:
     return np.linalg.inv(y_from_s(s, z0))
 
 
+def renormalize(s: np.ndarray, z_old=50.0, z_new=50.0) -> np.ndarray:
+    """S (F, P, P) referred to ``z_old`` on every port, referred instead to ``z_new``
+    (real, the same on every port): S' = (S − Γ)(1 − Γ S)⁻¹, Γ = (z_new − z_old)/(z_new + z_old)."""
+    g = (z_new - z_old) / (z_new + z_old)
+    if g == 0:
+        return s
+    eye = np.eye(s.shape[-1])
+    # (S − Γ)(1 − ΓS)⁻¹ = ((1 − ΓS)ᵀ \ (S − Γ)ᵀ)ᵀ
+    return np.linalg.solve((eye - g * s).transpose(0, 2, 1),
+                           (s - g * eye).transpose(0, 2, 1)).transpose(0, 2, 1)
+
+
+def terminate(s: np.ndarray, loads: Sequence[int], gamma: np.ndarray) -> np.ndarray:
+    """S (F, P, P) with the ports ``loads`` closed by reflections ``gamma`` (F, L), each
+    referred to its port's impedance: the S of the ports left, in order,
+    S_kk + S_kl Γ (1 − S_ll Γ)⁻¹ S_lk."""
+    p = s.shape[-1]
+    keep = [i for i in range(p) if i not in loads]
+    loads = list(loads)
+    s_kk = s[:, keep][:, :, keep]
+    s_kl = s[:, keep][:, :, loads]
+    s_lk = s[:, loads][:, :, keep]
+    s_ll = s[:, loads][:, :, loads]
+    g = np.zeros((s.shape[0], len(loads), len(loads)), complex)
+    idx = np.arange(len(loads))
+    g[:, idx, idx] = gamma
+    inner = np.eye(len(loads)) - s_ll @ g
+    return s_kk + s_kl @ g @ np.linalg.solve(inner, s_lk)
+
+
 def interpolate(freqs: np.ndarray, data: np.ndarray, f_new: np.ndarray) -> np.ndarray:
     """Data (F, ...) on ``freqs`` at ``f_new``: magnitude and unwrapped phase linearly,
     held at the end values outside."""

@@ -24,6 +24,30 @@ class Ink:
 
 # What each comparison panel shows: its title, the check whose status colours it, and
 # (value, limit) from a result.
+#: The TDR's impedance axis reaches this many times the target at most: an open far end
+#: rises off the top (to thousands of ohms) and would flatten the line into the axis.
+TDR_TOP_TIMES = 4.0
+
+
+def tdr_window(r, span_s: Optional[float] = None) -> np.ndarray:
+    """Which of result ``r``'s TDR samples to plot: up to ``span_s`` (round trip, s), else
+    the line and its far end (2.5 × its delay and 4 edges); at most the whole record."""
+    if span_s is None:
+        span_s = getattr(r, "tdr_span_s", None)
+    if not span_s:
+        span_s = 2.5 * r.delay_s + 4 * r.channel.value("rise_s")
+    sel = r.tdr_t <= span_s
+    return sel if sel.any() else np.ones(len(r.tdr_t), bool)
+
+
+def tdr_ylim(z: np.ndarray, target: float, tol: float) -> Tuple[float, float]:
+    """The TDR plot's impedance range: the curve and the target band, at most
+    :data:`TDR_TOP_TIMES` the target, never below 0."""
+    lo = max(min(float(z.min()), target - 2 * tol) - 5, 0.0)
+    hi = min(max(float(z.max()), target + 2 * tol) + 5, TDR_TOP_TIMES * target)
+    return lo, hi
+
+
 def _eye_h(r):
     e = r.eye
     return (e.height_v * 1e3 if e is not None else np.nan,

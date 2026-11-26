@@ -12,7 +12,7 @@ from qtpy.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QVBoxLayou
 from kipi_si.ac.gui.plot import COLORS, _eng_hz
 from kipi_si.gui import plot_theme
 from kipi_si.gui.plot_theme import FollowsTheme, ink
-from kipi_si.si.siplots import Ink, draw_compare
+from kipi_si.si.siplots import Ink, draw_compare, tdr_window, tdr_ylim
 
 EMPTY = "Solve a channel in Signal Integrity mode to see its plots here."
 
@@ -27,8 +27,15 @@ class SIPlot(FollowsTheme, QWidget):
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
         from matplotlib.figure import Figure
         self.result = None
+        #: (label, result) of the same channel from another run, drawn dashed under the
+        #: shown one in the TDR, S-parameters, waveforms and pulse; None: nothing to compare.
+        self.compare_with = None
+        self.label_now = ""                # the shown result's run, for the legends
         #: The solved channels' results, in the setup's order, for the comparison.
         self.results_source: Callable[[], List[object]] = lambda: []
+        #: The TDR's time span as set now (s, None: automatic); None here: the span the
+        #: shown result was solved with.
+        self.tdr_span_source: Optional[Callable[[], Optional[float]]] = None
         self.figure = Figure(figsize=(6, 3), tight_layout=True)
         self.figure.patch.set_facecolor(ink().bg)
         self._drawn_in = ink()
@@ -56,6 +63,12 @@ class SIPlot(FollowsTheme, QWidget):
         top.addWidget(self.cmb_view, 1)
         top.addWidget(self.chk_eq)
         top.addWidget(self.chk_wave)
+        try:                               # zoom and pan, as in the other plots
+            from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
+            self.toolbar = NavigationToolbar2QT(self.canvas, self, coordinates=False)
+            top.addWidget(self.toolbar)
+        except Exception:                  # noqa: BLE001 — an optional convenience
+            self.toolbar = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(2, 2, 2, 2)
         lay.addLayout(top)
@@ -90,13 +103,29 @@ class SIPlot(FollowsTheme, QWidget):
         if i >= 0:
             self.cmb_view.setCurrentIndex(i)
 
-    def set_result(self, result):
+    def set_result(self, result, compare_with=None, label_now: str = ""):
         self.result = result
+        self.compare_with = compare_with
+        self.label_now = label_now
         self._draw()
+
+    def _other(self):
+        """(label, result) to draw dashed under the shown one, or (None, None)."""
+        if self.compare_with is None:
+            return None, None
+        return self.compare_with
+
+    def _now(self, text: str) -> str:
+        return f"{text} ({self.label_now})" if self.label_now and self.compare_with else text
 
     def refresh_compare(self):
         """The solved channels changed: redraw the comparison if it is shown."""
         if self.cmb_view.currentData() == "compare":
+            self._draw()
+
+    def redraw(self):
+        """Draw the shown plot again (a setting it follows changed)."""
+        if self.result is not None:
             self._draw()
 
     def save_png(self, path: str):
@@ -141,6 +170,14 @@ class SIPlot(FollowsTheme, QWidget):
             out += f"; {eq}"
         if r.com_db is not None:
             out += f"; COM {r.com_db:.2f} dB"
+        lab, o = self._other()
+        if o is not None:
+            oe = (o.eye_wave if self.chk_wave.isChecked() else
+                  (o.eye if self.chk_eq.isChecked() else o.eye_raw))
+            if oe is not None:
+                out += (f" — {lab}: {oe.height_v * 1e3:.1f} mV × {oe.width_ui:.2f} UI "
+                        f"({(e.height_v - oe.height_v) * 1e3:+.1f} mV, "
+                        f"{e.width_ui - oe.width_ui:+.2f} UI)")
         return out
 
     def _draw_tdr(self, r) -> str:
@@ -148,23 +185,28 @@ class SIPlot(FollowsTheme, QWidget):
         if r.tdr_t is None:
             return ""
         t = r.tdr_t * 1e12
+        lab, o = self._other()
+        if o is not None and o.tdr_t is not None:
+            ax.plot(o.tdr_t * 1e12, o.tdr_z, color=ink().muted, lw=1.2, ls="--",
+                    label=f"{'Zdiff' if o.channel.partner else 'Z'} ({lab})")
         ax.plot(t, r.tdr_z, color=COLORS[0], lw=1.4,
-                label="Zdiff (Sdd11)" if r.channel.partner else "Z (S11)")
-        target = r.channel.proto().z_target_ohm
+                label=self._now("Zdiff (Sdd11)" if r.channel.partner else "Z (S11)"))
+        target = r.channel.z_target()
         ax.axhline(target, color=ink().faint, ls="--", lw=1, label=f"Target {target:g} Ω")
         tol = target * r.z_tol_pct / 100
         ax.axhspan(target - tol, target + tol, color="#60d060", alpha=0.08)
         ax.set_xlabel("Time (ps)")
         ax.set_ylabel("Impedance (Ω)")
-        sel = r.tdr_t < 2.5 * r.delay_s + 4 * r.channel.value("rise_s")
-        if sel.any():
-            ax.set_xlim(0, t[sel][-1])
-            z = r.tdr_z[sel]
-            ax.set_ylim(min(z.min(), target - 2 * tol) - 5, max(z.max(), target + 2 * tol) + 5)
+        span = self.tdr_span_source() if self.tdr_span_source is not None else None
+        sel = tdr_window(r, span)
+        ax.set_xlim(0, t[sel][-1])
+        ax.set_ylim(*tdr_ylim(r.tdr_z[sel], target, tol))
         self._legend(ax)
         note = getattr(r, "tdr_note", "")
+        rt = r.channel.rx_term()
+        far = f"the receiver's {rt:g} Ω" if rt is not None else "open (unterminated)"
         return (f"TDR with a {r.channel.value('rise_s') * 1e12:.0f} ps edge, referred to "
-                f"{r.z_ref:g} Ω" + (f". {note}" if note else ""))
+                f"{r.z_ref:g} Ω; far end {far}" + (f". {note}" if note else ""))
 
     def _draw_compare(self, _r) -> str:
         results = self.results_source()
@@ -182,12 +224,21 @@ class SIPlot(FollowsTheme, QWidget):
         ax = self.ax
         f = r.freqs
         pair = bool(r.channel.partner)
-        ax.plot(f, r.il_db, color=COLORS[0], lw=1.4, label="Sdd21 insertion loss" if pair
-                else "S21 insertion loss")
-        ax.plot(f, r.rl_db, color=COLORS[1], lw=1.2, label="Sdd11 return loss" if pair
-                else "S11 return loss")
+        lab, o = self._other()
+        if o is not None:
+            ax.plot(o.freqs, o.il_db, color=COLORS[0], lw=1, ls="--", alpha=0.6,
+                    label=f"Insertion loss ({lab})")
+            ax.plot(o.freqs, o.rl_db, color=COLORS[1], lw=1, ls="--", alpha=0.6,
+                    label=f"Return loss ({lab})")
+            if o.conv_db is not None:
+                ax.plot(o.freqs, o.conv_db, color=COLORS[2], lw=1, ls="--", alpha=0.6,
+                        label=f"Mode conversion ({lab})")
+        ax.plot(f, r.il_db, color=COLORS[0], lw=1.4, label=self._now(
+            "Sdd21 insertion loss" if pair else "S21 insertion loss"))
+        ax.plot(f, r.rl_db, color=COLORS[1], lw=1.2, label=self._now(
+            "Sdd11 return loss" if pair else "S11 return loss"))
         if r.conv_db is not None:
-            ax.plot(f, r.conv_db, color=COLORS[2], lw=1, label="Scd21 mode conversion")
+            ax.plot(f, r.conv_db, color=COLORS[2], lw=1, label=self._now("Scd21 mode conversion"))
         for k, (a, (nxt, fxt)) in enumerate(r.xtalk_db.items()):
             col = COLORS[(3 + k) % len(COLORS)]
             ax.plot(f, nxt, color=col, lw=1, label=f"NEXT from {a}")
@@ -217,8 +268,15 @@ class SIPlot(FollowsTheme, QWidget):
             return ""
         t = r.waves.t * 1e9
         keys = (["TX diff", "RX diff"] if "RX diff" in r.waves.v else list(r.waves.v))
+        lab, o = self._other()
+        if o is not None and o.waves is not None:
+            for k, name in enumerate(keys):
+                if name in o.waves.v:
+                    ax.plot(o.waves.t * 1e9, o.waves.v[name], color=COLORS[k % len(COLORS)],
+                            lw=1, ls="--", alpha=0.6, label=f"{name} ({lab})")
         for k, name in enumerate(keys):
-            ax.plot(t, r.waves.v[name], color=COLORS[k % len(COLORS)], lw=1.2, label=name)
+            ax.plot(t, r.waves.v[name], color=COLORS[k % len(COLORS)], lw=1.2,
+                    label=self._now(name))
         ax.set_xlabel("Time (ns)")
         ax.set_ylabel("Voltage (V)")
         self._legend(ax)
@@ -231,8 +289,15 @@ class SIPlot(FollowsTheme, QWidget):
         if p is None:
             return ""
         t = p.t / p.ui_s
+        lab, o = self._other()
+        if o is not None and o.pulse is not None:
+            op = o.pulse
+            # Lined up on the main cursor, so a change in shape shows, not in delay.
+            shift = t[int(np.argmax(p.v))] - (op.t / op.ui_s)[int(np.argmax(op.v))]
+            ax.plot(op.t / op.ui_s + shift, op.v * o.channel.value("swing_v") * 1e3,
+                    color=ink().muted, lw=1.1, ls="--", label=f"Single-bit response ({lab})")
         ax.plot(t, p.v * r.channel.value("swing_v") * 1e3, color=COLORS[0], lw=1.4,
-                label="Single-bit response")
+                label=self._now("Single-bit response"))
         main = int(np.argmax(p.v))
         cur = np.arange(main % p.spui, len(p.v), p.spui)
         ax.plot(t[cur], p.v[cur] * r.channel.value("swing_v") * 1e3, "o", color=COLORS[1],

@@ -188,6 +188,27 @@ def launcher_command() -> Optional[List[str]]:
     return [python, str(script), "--setup"] + [a for p in pids for a in ("--after-pid", str(p))]
 
 
+def start_setup(parent: Optional[QWidget]) -> bool:
+    """Ask, then start the launcher's setup, which waits for KiPI-SI to close. True once it
+    has started: the caller then closes KiPI-SI's windows."""
+    if QMessageBox.question(
+            parent, "Manage dependencies",
+            "KiPI-SI closes and its setup opens, where you can add or remove PARDISO. KiPI-SI "
+            "starts again when the setup is done.\n\nSave your setup first if you have "
+            "unsaved changes. Close KiPI-SI now?") != QMessageBox.Yes:
+        return False
+    cmd = launcher_command()
+    try:
+        flags = 0x00000008 if sys.platform == "win32" else 0    # DETACHED_PROCESS
+        subprocess.Popen(cmd, close_fds=True, creationflags=flags,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    except OSError as e:
+        QMessageBox.warning(parent, "KiPI-SI", f"Could not start KiPI-SI's setup: {e}")
+        return False
+    return True
+
+
 def _settings() -> QSettings:
     return QSettings("KiPI-SI", "KiPI-SI")
 
@@ -333,20 +354,7 @@ class AboutDialog(QDialog):
             pass
 
     def _manage_dependencies(self):
-        if QMessageBox.question(
-                self, "Manage dependencies",
-                "KiPI-SI closes and its setup opens, where you can add or remove PARDISO. KiPI-SI "
-                "starts again when the setup is done.\n\nSave your setup first if you have "
-                "unsaved changes. Close KiPI-SI now?") != QMessageBox.Yes:
-            return
-        cmd = launcher_command()
-        try:
-            flags = 0x00000008 if sys.platform == "win32" else 0    # DETACHED_PROCESS
-            subprocess.Popen(cmd, close_fds=True, creationflags=flags,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
-        except OSError as e:
-            QMessageBox.warning(self, "KiPI-SI", f"Could not start KiPI-SI's setup: {e}")
+        if not start_setup(self):
             return
         self.accept()
         QApplication.instance().closeAllWindows()

@@ -1,0 +1,12 @@
+# KiCad local state
+*-backups/
+fp-info-cache
+*.lck
+\#auto_saved_files#
+_autosave-*
+
+# jobset run logs
+Report/jobset-logs/
+
+# python
+__pycache__/

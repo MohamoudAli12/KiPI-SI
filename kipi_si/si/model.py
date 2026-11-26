@@ -39,6 +39,10 @@ class Buffer:
     corner: str = "typ"
 
 
+#: A termination this high or more is none: the receiver is left open.
+OPEN_OHM = 1e5
+
+
 @dataclass
 class Channel:
     name: str
@@ -68,6 +72,8 @@ class Channel:
     prbs: int = 7
     use_ibis_eye: bool = False           # eye from the IBIS transient, not the linear model
     equalize: bool = True
+    # The impedance the TDR is referred to, Ω; None: the interface's (see tdr_ref).
+    tdr_ref_ohm: Optional[float] = None
 
     def __post_init__(self):
         self.name = self.name or (f"{self.net}/{self.partner}" if self.partner else self.net)
@@ -78,6 +84,26 @@ class Channel:
 
     def proto(self) -> Protocol:
         return PROTOCOLS.get(self.protocol, PROTOCOLS["custom"])
+
+    def z_target(self) -> float:
+        """The impedance the channel is judged against: the interface's target (Zdiff for
+        a differential interface, Z0 for a single-ended one); a custom channel's is 100 Ω
+        for a pair, 50 Ω for a single net."""
+        if self.protocol == "custom":
+            return 100.0 if self.is_pair else 50.0
+        return float(self.proto().z_target_ohm)
+
+    def rx_term(self) -> Optional[float]:
+        """The receiver's termination, Ω, or None: unterminated (open), as a termination
+        of :data:`OPEN_OHM` or more is taken."""
+        rt = self.value("r_term_ohm")
+        return float(rt) if rt is not None and rt < OPEN_OHM else None
+
+    def tdr_ref(self) -> float:
+        """The impedance the TDR is referred to: the override, else :meth:`z_target`."""
+        if self.tdr_ref_ohm:
+            return float(self.tdr_ref_ohm)
+        return self.z_target()
 
     def value(self, key: str):
         own = getattr(self, key, None)
@@ -100,6 +126,9 @@ class SISettings:
     # Sweep
     f_max_hz: Optional[float] = None     # None: from the rate (at least 5 × Nyquist)
     df_hz: float = 20e6
+    # The TDR plot's time axis, round trip, s; None: the line and its far end (2.5 × the
+    # delay and 4 edges). At most the record's 1/df.
+    tdr_span_s: Optional[float] = None
     # Quick Scan
     scan_segment_mm: float = 2.0
     z_target_ohm: float = 50.0
@@ -177,7 +206,8 @@ def match_generic(ch: Channel):
     rs, rt = ch.value("r_source_ohm"), ch.value("r_term_ohm")
     d = ch.driver
     d.r_out_ohm = rs
-    d.edge_s = ch.value("rise_s") / 0.6
+    from kipi_si.si.ibis import edge_from_rise
+    d.edge_s = edge_from_rise(ch.value("rise_s"))
     if ch.partner and rt < 1e5:
         d.vcc_v = round(0.5 * ch.value("swing_v") * (rs + rt) / rt, 3)
     elif not ch.partner:

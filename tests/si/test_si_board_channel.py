@@ -12,6 +12,7 @@ from kipi_si.si import sparams
 from kipi_si.si.board import SIBoard
 from kipi_si.si.extract import (
     BuildOptions, build_channel, follow_series, parse_value, part_value, series_parts,
+    shunt_parts,
     via_stack,
 )
 from kipi_si.si.pairs import diff_target, find_pairs
@@ -77,6 +78,36 @@ def test_series_parts(board):
     snap = board.snap
     assert follow_series(snap, "CLK") == ["CLK", "CLK_R"]
     assert series_parts(snap, ["CLK", "CLK_R"]) == [("R1", "R", "33", "CLK|CLK_R")]
+
+
+def test_parts_to_ground_or_a_supply_load_the_channel():
+    """A two-pin R, C or L from a channel net to GND or a supply is a load to ground; one
+    between two signals, or a part no copper of the channel reaches, is not."""
+    from kipi_si.schematic import model as M
+    from kipi_si.schematic.build import build
+    s = M.Schematic()
+    tx = s.new_part("tx", 0, 0, pins=1)
+    tl = s.new_part("tline", 8, 0, l_mm=10.0)
+    rx = s.new_part("rx", 16, 0, pins=1)
+    for a, ai, b, bi in ((tx, 0, tl, 0), (tl, 1, rx, 0)):
+        pa, pb = M.pin_points(a)[ai], M.pin_points(b)[bi]
+        s.wires.append(M.Wire([list(pa), list(pb)]))
+    at = M.pin_points(rx)[0]
+    s.new_part("rsh", at[0], at[1] + 2, value="50")
+    s.channels = [M.ChannelSpec("SE", "custom", "TX1", "RX1")]
+    snap = build(s).snap
+    assert shunt_parts(snap, ["TX1"]) == [("R1", "R", "50", "TX1")]
+    assert shunt_parts(snap, ["TX1"], not_fitted=["R1"]) == []
+    assert series_parts(snap, ["TX1"]) == []
+    ch = build_channel(SIBoard(snap), [["TX1"]], BuildOptions(via_models=False), workers=1)
+    assert ch.shunts == ["R1"] and ch.series == []
+    for pad in snap.pads:                   # off the line: no copper of the channel
+        if pad.footprint == "R1" and pad.net == "TX1":
+            pad.position = (pad.position[0], pad.position[1] - 5)
+            pad.shapes = {k: [type(v[0])([(x, y - 5) for x, y in v[0].outline])]
+                          for k, v in pad.shapes.items()}
+    ch = build_channel(SIBoard(snap), [["TX1"]], BuildOptions(via_models=False), workers=1)
+    assert ch.shunts == []
 
 
 def test_not_fitted_parts_are_not_followed(board):

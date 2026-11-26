@@ -428,6 +428,8 @@ class MainWindow(QMainWindow):
         si.result_selected.connect(self._show_si_result)
         si.results_changed.connect(lambda: self.si_plot.refresh_compare())
         self.si_plot.results_source = si.solved_results
+        self.si_plot.tdr_span_source = lambda: si.setup.si.tdr_span_s
+        si.setup_changed.connect(self.si_plot.redraw)       # the TDR's span follows it
         si.overlay_changed.connect(lambda: self._show_coupling(front=False))
         si.focus_changed.connect(self._update_focus)
         si.results_saved.connect(
@@ -598,6 +600,10 @@ class MainWindow(QMainWindow):
         spacer = QWidget(tb)
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
+        if self.host is Host.STANDALONE:
+            self.act_hub = act("Start screen", self.show_hub,
+                               "The start screen: open another schematic or board",
+                               icon="home", icon_only=True)
         self.act_help = act("Help", self.show_help, "Open the KiPI-SI user guide in your browser",
                             KEYS["help"], icon="help", icon_only=True)
         self.act_about = act("About", self.show_about, "Version, author and project links",
@@ -810,6 +816,10 @@ class MainWindow(QMainWindow):
     def show_help(self):
         from kipi_si.gui.help import open_help
         open_help(self)
+
+    def show_hub(self):
+        from kipi_si.gui import hub
+        hub.show_hub()
 
     def _build_left_panel(self):
         panel = QWidget(self)

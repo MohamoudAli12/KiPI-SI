@@ -1,0 +1,26 @@
+# Per-project settings for KiRls (~/projects/KiRls).
+# Every option, with its default, is documented in KiRls/kirls_core/defaults.toml;
+# copy a key here to change it for this project only.
+
+[project]
+name = ""              # empty: the TITLE text variable
+board_name = ""
+company = ""           # empty: keep the COMPANY text variable
+designer = ""          # empty: keep the AUTHOR text variable
+git_url = ""
+logo = ""              # e.g. "Logos/logo.png"
+
+[stages]
+default = "CHECKED"    # stage used by the plugin and by a bare `kirls.py`
+
+[bom]
+# Matches the fields of the component library (same as Release_For_PCBA.kicad_jobset).
+fields = ["${ITEM_NUMBER}", "${QUANTITY}", "Value", "Description", "PACKAGE", "Reference",
+          "MANUFACTURER", "MANUFACTURER PART NUMBER", "Substitutions Policy", "${DNP}"]
+labels = ["Line Item", "Qty", "Value", "Description", "Package", "Reference",
+          "Manufacturer", "Manufacturer Part Number", "Substitutions Policy", "DNP"]
+group_by = ["MANUFACTURER PART NUMBER"]
+exclude_dnp = true
+
+[checks]
+fail_on_violations = ["RELEASED"]

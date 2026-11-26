@@ -56,13 +56,14 @@ def _tdr_png(r) -> str:
     fig, ax = _figure()
     t = r.tdr_t * 1e12
     ax.plot(t, r.tdr_z, color=COLORS[0], lw=1.2)
-    target = r.channel.proto().z_target_ohm
+    target = r.channel.z_target()
     ax.axhline(target, color="#888", ls="--", lw=0.8)
     tol = target * r.z_tol_pct / 100
     ax.axhspan(target - tol, target + tol, color="#60d060", alpha=0.08)
-    sel = r.tdr_t < 2.5 * r.delay_s + 4 * r.channel.value("rise_s")
-    if sel.any():
-        ax.set_xlim(0, t[sel][-1])
+    from kipi_si.si.siplots import tdr_window, tdr_ylim
+    sel = tdr_window(r)
+    ax.set_xlim(0, t[sel][-1])
+    ax.set_ylim(*tdr_ylim(r.tdr_z[sel], target, tol))
     ax.set_xlabel("ps")
     ax.set_ylabel("Ω")
     ax.set_title(f"Impedance (TDR, {r.channel.value('rise_s') * 1e12:.0f} ps edge, "
@@ -315,7 +316,8 @@ def _channel_parts(r, snap, pdf: bool, pre: str = "", h: str = "h2") -> tuple:
             ("Swing", f"{ch.value('swing_v'):.3g} V"),
             ("Edge (20–80 %)", f"{ch.value('rise_s') * 1e12:.4g} ps"),
             ("Source / termination", f"{ch.value('r_source_ohm'):g} Ω / "
-                                     f"{ch.value('r_term_ohm'):g} Ω"),
+                                     + (f"{ch.rx_term():g} Ω" if ch.rx_term() is not None
+                                        else "open")),
             ("Length / delay", f"{r.length_mm:.2f} mm / {r.delay_s * 1e12:.1f} ps"),
             ("Driver", _buffer(ch.driver)), ("Receiver", _buffer(ch.receiver)),
             ("Sweep", f"{len(r.freqs)} points to {r.freqs[-1] / 1e9:.4g} GHz"),

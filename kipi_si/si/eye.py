@@ -243,6 +243,10 @@ def statistical_eye(p: Pulse, ber: float = 1e-12, rj_ui: float = 0.0, dj_ui: flo
     lv = np.linspace(vmin, vmax, levels)
     dv = lv[1] - lv[0]
     phases = np.arange(-spui, spui + 1) + main     # ±1 UI around the eye's middle
+    # The DFE's taps are set once, at the sampling instant, and held over the whole UI:
+    # cancelling each phase's own post-cursor would cancel the previous bit's edge near the
+    # crossings and bend the eye there.
+    w = dfe_weights(Pulse(p.t, pv, p.ui_s, spui), eq)
     pdf1 = np.zeros((len(phases), levels))
     pdf0 = np.zeros((len(phases), levels))
     for k, ph in enumerate(phases):
@@ -254,10 +258,9 @@ def statistical_eye(p: Pulse, ber: float = 1e-12, rj_ui: float = 0.0, dj_ui: flo
         c = cursors(Pulse(p.t, pv, p.ui_s, spui), ph, pre=pre)
         h0 = c[pre]
         others = np.delete(c, pre)
-        if eq.dfe_taps:
-            post = others[pre:pre + eq.dfe_taps].copy()
-            lim = eq.dfe_limit * abs(h0)
-            others[pre:pre + eq.dfe_taps] = post - np.clip(post, -lim, lim)
+        if len(w):
+            n = min(len(w), len(others) - pre)
+            others[pre:pre + n] -= w[:n]
         isi = _isi_pdf(others, lv, dv)
         for x in xtalk:              # each aggressor bit moves the victim by ±h/2
             isi = _convolve_pdf(isi, 0.5 * swing * x.v[ph % spui::spui], lv)
@@ -276,6 +279,36 @@ def statistical_eye(p: Pulse, ber: float = 1e-12, rj_ui: float = 0.0, dj_ui: flo
                     main_cursor_v=float(pv[main]))
     _ber_contour(res, pdf0, pdf1, ber)
     return res
+
+
+def dfe_weights(p: Pulse, eq: Equalizer, swing: float = 1.0) -> np.ndarray:
+    """The DFE's tap weights, volts: the pulse's post-cursors at the sampling instant (the
+    eye's middle), each clipped to ``eq.dfe_limit`` of the main cursor."""
+    if not eq.dfe_taps:
+        return np.zeros(0)
+    pv = p.v * swing
+    c = cursors(Pulse(p.t, pv, p.ui_s, p.spui), _centre(pv), pre=0, post=eq.dfe_taps)
+    lim = eq.dfe_limit * abs(c[0])
+    return np.clip(c[1:1 + eq.dfe_taps], -lim, lim)
+
+
+def dfe_feedback(bits: np.ndarray, p: Pulse, eq: Equalizer, swing: float = 1.0) -> np.ndarray:
+    """What a DFE subtracts from the waveform of ``bits`` (0/1, ``p.spui`` samples a bit)
+    through pulse ``p``: Σ w_k·b[n−k] for bit n, held over the UI centred on its sampling
+    instant (as the statistical eye takes it), the decisions taken as right."""
+    n = len(bits) * p.spui
+    out = np.zeros(n)
+    w = dfe_weights(p, eq, swing)
+    if not len(w):
+        return out
+    fb = np.convolve(np.asarray(bits, dtype=float), np.concatenate(([0.0], w)))[:len(bits)]
+    held = np.repeat(fb, p.spui)
+    start = _centre(p.v * swing) - p.spui // 2       # bit 0's UI, around its sampling instant
+    if start >= 0:
+        out[start:] = held[:n - start]
+    else:
+        out[:n + start] = held[-start:]
+    return out
 
 
 def _centre(pv: np.ndarray) -> int:

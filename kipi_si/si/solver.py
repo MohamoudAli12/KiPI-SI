@@ -78,6 +78,7 @@ class ChannelResult:
     tdr_z: Optional[np.ndarray] = None
     z_ref: float = 50.0
     z_tol_pct: float = 10.0                 # the impedance check's band, for the TDR plot
+    tdr_span_s: Optional[float] = None      # the TDR plot's time axis (None: automatic)
     sections: list = field(default_factory=list)
     waves: Optional[Waves] = None
     eye: Optional[eyes.EyeResult] = None
@@ -377,24 +378,37 @@ def solve_channel(snap: BoardSnapshot, setup, name: str, progress: ProgressRepor
     res = ChannelResult(ch, all_nets, port_names, freqs, smat, sections=chan.sections,
                         notes=res_notes, solved_setup=None)
     res.z_tol_pct = s.z_tol_pct
+    res.tdr_span_s = s.tdr_span_s
     pair = bool(ch.partner)
+    # The TDR looks into the channel as built: its far end loaded by the receiver (its
+    # termination, open without one, beside its pad's capacitance); any aggressors' ends
+    # stay at 50 Ω.
+    nl = len(legs)
+    gamma = np.repeat(_rx_gamma(ch, rcv_b, freqs, 50.0)[:, None], nl, 1)
+    s_in = sparams.terminate(smat, list(range(nl, 2 * nl)), gamma)[:, :nl, :nl]
     if pair:
         res.mm = sparams.mixed_mode(smat[:, :4, :4], [(0, 1), (2, 3)])
         res.il_db = sparams.db(res.mm[:, 1, 0])
         res.rl_db = sparams.db(res.mm[:, 0, 0])
         res.conv_db = sparams.db(res.mm[:, 3, 0])
-        res.z_ref = 100.0
-        res.tdr_t, res.tdr_z = sparams.tdr(freqs, res.mm[:, 0, 0], 100.0, ch.value("rise_s"))
+        # The TDR looks in with ports of its own reference: S at 50 Ω a leg gives Sdd at
+        # 100 Ω, so a pair referred to Zref is solved with Zref/2 on each leg's port.
+        res.z_ref = ch.tdr_ref()
+        s_tdr = sparams.renormalize(s_in, 50.0, res.z_ref / 2)
+        sdd = sparams.mixed_mode(s_tdr, [(0, 1)])[:, 0, 0]
+        res.tdr_t, res.tdr_z = sparams.tdr(freqs, sdd, res.z_ref, ch.value("rise_s"))
     else:
         res.il_db = sparams.db(smat[:, 1, 0])
         res.rl_db = sparams.db(smat[:, 0, 0])
-        res.tdr_t, res.tdr_z = sparams.tdr(freqs, smat[:, 0, 0], 50.0, ch.value("rise_s"))
+        res.z_ref = ch.tdr_ref()
+        s11 = sparams.renormalize(s_in, 50.0, res.z_ref)[:, 0, 0]
+        res.tdr_t, res.tdr_z = sparams.tdr(freqs, s11, res.z_ref, ch.value("rise_s"))
     for a, (kn, _kf) in agg_ports.items():
         res.xtalk_db[a] = (sparams.db(smat[:, 0, kn]), sparams.db(smat[:, len(legs), kn]))
     # Along the whole leg, through its series parts (a pair's skew past its AC caps too).
     pos_nets, neg_nets = leg_nets(snap, ch)
     res.length_mm = sum(chan.net_length(n) for n in pos_nets)
-    res.delay_s = sum(chan.net_delay(n) for n in pos_nets)
+    res.delay_s = sum(chan.net_delay(n, diff=pair) for n in pos_nets)
     if pair:
         # The legs' length difference at the pair's delay per mm: what length matching
         # matches, not the sum of the sections' delays (each a little different
@@ -428,6 +442,16 @@ def _reporter(progress: ProgressReporter, what: str):
             last[0] = tenth
             progress.info(f"  {done} of {total} {what}")
     return report
+
+
+def _rx_gamma(ch: Channel, rcv_b, freqs: np.ndarray, z0: float) -> np.ndarray:
+    """The reflection, referred to ``z0``, of a receiver leg's load: its termination
+    (none: open) beside its pad's capacitance."""
+    y = 2j * math.pi * freqs * rcv_b.c_comp
+    rt = ch.rx_term()
+    if rt is not None:
+        y = y + 1.0 / max(rt, 1e-6)
+    return (1 - z0 * y) / (1 + z0 * y)
 
 
 def _linear_ports(ch: Channel, n_ports: int, legs, agg_ports, drive_agg: Optional[str] = None):
@@ -493,6 +517,7 @@ def _eyes(res: ChannelResult, freqs, y, ch: Channel, legs, agg_ports, progress):
     up[::spui] = bits
     n = len(up) + len(pulse_eq.v) - 1       # by FFT: a slow interface has many samples
     wv = np.fft.irfft(np.fft.rfft(up, n) * np.fft.rfft(pulse_eq.v, n), n)[:len(up)] * swing
+    wv -= eyes.dfe_feedback(bits, pulse_eq, eq, swing)    # the DFE, as in the statistical eye
     tt = np.arange(len(wv)) * ui / spui
     res.eye_wave = eyes.waveform_eye(tt, wv, ui)
     res.eye_wave.eq = eq
@@ -517,9 +542,7 @@ def _transient(res: ChannelResult, freqs, y, ch: Channel, legs, drv_b, rcv_b, ag
     devs = [Device(r_term=50.0) for _ in range(p)]
     for i in range(nl):
         devs[i] = Device(drv_b, Stimulus(bits, ui_t, ui_t / 2, invert=(i == 1)))
-        rt = ch.r_term_ohm if ch.r_term_ohm is not None else (
-            ch.proto().r_term_ohm if ch.proto().r_term_ohm < 1e5 else None)
-        devs[nl + i] = Device(rcv_b, r_term=rt, v_term=ch.v_term_v)
+        devs[nl + i] = Device(rcv_b, r_term=ch.rx_term(), v_term=ch.v_term_v)
     for kn, kf in agg_ports.values():
         devs[kn] = Device(r_term=ch.value("r_source_ohm"))
         devs[kf] = Device(r_term=ch.value("r_term_ohm"))
@@ -596,7 +619,8 @@ def _tdr_note(snap, ch: Channel, chan, nets: Sequence[str], drv_ref: str) -> str
             continue
         a, b = pair.split("|")
         k = min(nets.index(a), nets.index(b))
-        found.append((ref, ohms, 2 * sum(chan.net_delay(n) for n in nets[:k + 1])))
+        found.append((ref, ohms, 2 * sum(chan.net_delay(n, diff=bool(ch.partner))
+                                         for n in nets[:k + 1])))
     if not found:
         return ""
     legs = 2 if ch.partner else 1
@@ -613,7 +637,7 @@ def _checks(res: ChannelResult, ch: Channel, s: SISettings, pos: Sequence[str] =
     c = res.checks
     proto = ch.proto()
     pair = bool(ch.partner)
-    target = ch.proto().z_target_ohm
+    target = ch.z_target()
     # Impedance along the channel. A pair's off length is judged against its whole route,
     # including the stretches where P runs without N (no Zdiff there).
     own = [sec for sec in res.sections if sec.nets[0] in (pos if pair else (ch.net,))]

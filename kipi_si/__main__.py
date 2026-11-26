@@ -1,7 +1,8 @@
 """Command-line entry point.
 
-    python -m kipi_si                      # standalone: open board files from the window
+    python -m kipi_si                      # standalone: the start screen (Schematic or Board)
     python -m kipi_si board.kipi_si.json.gz   # standalone, opening this board file
+    python -m kipi_si link.kipi-sch.json   # standalone, opening this schematic
     python -m kipi_si --dump out.json.gz   # extract from the running KiCad and save, no GUI
 
 Started from a terminal, KiPI-SI runs standalone and needs no KiCad. To run the plugin
@@ -22,6 +23,8 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("board", nargs="?", help="board file to open")
     ap.add_argument("--snapshot", help="open a saved board snapshot (same as BOARD)")
+    ap.add_argument("--schematic", action="store_true",
+                    help="standalone, with no file: a new schematic, not the start screen")
     ap.add_argument("--dump", metavar="PATH", help="extract from KiCad, save snapshot, exit")
     ap.add_argument("--refill", action="store_true", help="refill zones before extracting")
     ap.add_argument("--debug", action="store_true")
@@ -54,11 +57,17 @@ def main(argv=None) -> int:
     from kipi_si.host import Host, detect, set_current
     host = detect()
     set_current(host)
-    source = None
+    source = schematic = None
     if host is Host.STANDALONE and path:
-        source = _open(path)
-        if source is None:
-            return 2
+        if _is_schematic(path):
+            if not Path(path).is_file():
+                print(f"No such file: {path}", file=sys.stderr)
+                return 2
+            schematic = str(Path(path).resolve())
+        else:
+            source = _open(path)
+            if source is None:
+                return 2
 
     from kipi_si.gui import single_instance
     instance = single_instance.claim()
@@ -67,9 +76,10 @@ def main(argv=None) -> int:
         return 0
     try:
         if host is Host.STANDALONE:
-            from kipi_si.gui.app import run
+            from kipi_si.gui.app import run_standalone
             from kipi_si.sources.kicad_ipc.source import KiCadPartModels
-            return run(source=source, tool=KiCadPartModels(), instance=instance)
+            return run_standalone(source=source, schematic=schematic, instance=instance,
+                                  board_tool=KiCadPartModels, new_schematic=args.schematic)
         if path:
             from kipi_si.gui.app import run
             from kipi_si.core.model.snapshot_io import load
@@ -92,6 +102,15 @@ def missing_packages():
     """KiPI-SI's packages this Python cannot import, without importing any of them."""
     import importlib.util
     return [m for m in _MODULES if importlib.util.find_spec(m) is None]
+
+
+#: A schematic file's name ends so (kipi_si.schematic.model.EXTENSION, not imported here so
+#: that a bare start reads no more than it needs before its window shows).
+SCHEMATIC_EXTENSION = ".kipi-sch.json"
+
+
+def _is_schematic(path) -> bool:
+    return str(path).lower().endswith(SCHEMATIC_EXTENSION)
 
 
 def _open(path):
