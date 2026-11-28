@@ -249,7 +249,9 @@ def upright(part: M.Part) -> bool:
 def label_candidates(part: M.Part, w: float = 0.0, h: float = 0.0) -> List[Tuple[float, float]]:
     """Where a part's text (``w`` × ``h``) may start, from its centre, best first: under a
     level part, then over it, then beside it; beside an upright one (right, then left),
-    then under or over it."""
+    then under or over it. After those four, the same sides with the text slid along
+    them, nearest first, while it still faces the symbol: room for it when a neighbour's
+    text takes the plain spot."""
     b = body_bounds(part)
 
     def r(v):
@@ -258,7 +260,21 @@ def label_candidates(part: M.Part, w: float = 0.0, h: float = 0.0) -> List[Tuple
     above = (r(b.left()), r(b.top() - 0.4 - h))
     right = (r(b.right() + 0.6), r(b.top()))
     left = (r(b.left() - 0.6 - w), r(b.top()))
-    return [right, left, below, above] if upright(part) else [below, above, right, left]
+    sides = [right, left, below, above] if upright(part) else [below, above, right, left]
+    slid = []
+    for i, (x, y) in enumerate(sides):
+        level = (x, y) in (below, above)
+        lo, hi = ((r(b.left() - w) + 0.5, r(b.right()) - 0.5) if level
+                  else (r(b.top() - h) + 0.5, r(b.bottom()) - 0.5))
+        at = x if level else y
+        n = 1
+        while at - 0.5 * n >= lo or at + 0.5 * n <= hi:
+            for d in (0.5 * n, -0.5 * n):
+                if lo <= at + d <= hi:
+                    slid.append((n, i, (x + d, y) if level else (x, y + d)))
+            n += 1
+    slid.sort(key=lambda t: (t[0], t[1]))
+    return sides + [spot for _, _, spot in slid]
 
 
 def default_label_pos(part: M.Part) -> Tuple[float, float]:

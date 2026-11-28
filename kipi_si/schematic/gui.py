@@ -471,20 +471,33 @@ class Canvas(QGraphicsView):
                 auto.append(it)
             else:
                 taken.append((it, it.label.sceneBoundingRect()))
-        for it in auto:
-            r = it.label.boundingRect()
-            def covered(spot, it=it, r=r):
-                box = r.translated(it.pos().x() + spot[0], it.pos().y() + spot[1])
-                out = 0.0
-                for owner, t in taken:
-                    if owner is not it and box.intersects(t):
-                        o = box.intersected(t)
-                        out += max(o.width() * o.height(), 1e-6)
-                return out
-            spots = S.label_candidates(it.part, r.width(), r.height())
-            pos = next((s for s in spots if covered(s) == 0.0), None) or min(spots, key=covered)
+        def covered(it, spot):
+            box = it.label.boundingRect().translated(it.pos().x() + spot[0],
+                                                     it.pos().y() + spot[1])
+            out = 0.0
+            for owner, t in taken:
+                if owner is not it and box.intersects(t):
+                    o = box.intersected(t)
+                    out += max(o.width() * o.height(), 1e-6)
+            return out
+
+        def put(it, pos):
             it.label.setPos(*pos)
             taken.append((it, it.label.sceneBoundingRect()))
+        # First the texts that fit in one of their four plain places, so that one slid
+        # along its symbol does not take the room a neighbour's plain place needed.
+        later = []
+        for it in auto:
+            r = it.label.boundingRect()
+            spots = S.label_candidates(it.part, r.width(), r.height())
+            pos = next((s for s in spots[:4] if covered(it, s) == 0.0), None)
+            if pos is None:
+                later.append((it, spots))
+            else:
+                put(it, pos)
+        for it, spots in later:
+            put(it, next((s for s in spots if covered(it, s) == 0.0), None)
+                or min(spots, key=lambda s: covered(it, s)))
 
     def _add_wires(self, sch: M.Schematic, nl: M.Netlist):
         c = self.ink
