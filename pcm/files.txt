@@ -1,0 +1,13 @@
+# Files that go under plugins/ in the PCM archive (see pcm/build.py).
+# version: kipi_si/__init__.py
+plugin.json
+kipi_si_entry.py
+kipi_si
+requirements.txt
+resources
+# the standalone launcher (KiPI-SI's own desktop shortcut uses it)
+kipi_si_launcher.py
+kipi_si_launcher.pyw
+requirements-standalone.txt
+LICENSE
+README.md

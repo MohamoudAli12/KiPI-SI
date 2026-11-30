@@ -1,5 +1,5 @@
-# Per-project settings for KiRls (~/projects/KiRls).
-# Every option, with its default, is documented in KiRls/kirls_core/defaults.toml;
+# Per-project settings for KiRelease (~/projects/KiRelease).
+# Every option, with its default, is documented in KiRelease/kirelease_core/defaults.toml;
 # copy a key here to change it for this project only.
 
 [project]
@@ -11,7 +11,7 @@ git_url = ""
 logo = ""              # e.g. "Logos/logo.png"
 
 [stages]
-default = "CHECKED"    # stage used by the plugin and by a bare `kirls.py`
+default = "CHECKED"    # stage used by the plugin and by a bare `kirelease.py`
 
 [bom]
 # Matches the fields of the component library (same as Release_For_PCBA.kicad_jobset).

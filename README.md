@@ -129,7 +129,11 @@ setup files, so you can switch freely.
 **Steps**
 
 1. In KiCad, enable **Preferences → Plugins → Enable KiCad API**.
-2. Put this repo in KiCad's plugins folder as `KiPI-SI`: clone it there, link it, or unzip
+2. Install it with KiCad's **Plugin and Content Manager**: find **KiPI-SI** and click
+   *Install*, or use *Install from File...* with
+   `com.github.mohamoudali12.kipi-si-<version>-pcm.zip`. Then go to step 3.
+
+   Or, from a checkout, put this repo in KiCad's plugins folder as `KiPI-SI`: clone it there, link it, or unzip
    `KiPI-SI-<version>.zip` from the
    [latest release](https://github.com/MohamoudAli12/KiPI-SI/releases/latest). The paths below
    are KiCad 10's; for KiCad 9 put `9.0` in place of `10.0`.
@@ -687,6 +691,18 @@ The full documentation is online at **<https://mohamoudali12.github.io/KiPI-SI/>
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | What changed in each version. |
 | [`docs/research.md`](docs/research.md) | Background notes and references for the methods. |
 | Tooltips | Every control in KiPI-SI explains itself on hover. |
+
+## Packaging
+
+`pcm/` holds the Plugin and Content Manager metadata (`metadata.json`), the 64×64 icon and
+the list of shipped files (`files.txt`). `python3 pcm/build.py` checks them against KiCad's
+rules (and that the version equals `kipi_si.__version__`) and writes
+`dist/com.github.mohamoudali12.kipi-si-<version>-pcm.zip` plus
+`dist/packages/com.github.mohamoudali12.kipi-si/` for a merge request to
+[kicad/addons/metadata](https://gitlab.com/kicad/addons/metadata). Pass
+`--download-url <public URL of the zip>` for the submission copy. After
+`bump-my-version`, add the new version as the first entry of `versions` in
+`pcm/metadata.json`.
 
 ## Development
 

@@ -191,6 +191,6 @@
 	(tbtext "Status: ${STAGE}   v${VERSION}   Build: ${GIT_HASH_SHORT}"
 		(name "")
 		(pos 109.489 24.002)
-		(comment "Release status, set by KiRls")
+		(comment "Release status, set by KiRelease")
 	)
 )

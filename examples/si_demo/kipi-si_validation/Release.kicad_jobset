@@ -6,7 +6,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Draft: schematic, netlist, BOM",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage DRAFT",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --stage DRAFT",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""
@@ -18,7 +18,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Preliminary: all documents, no ERC/DRC",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage PRELIMINARY",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --stage PRELIMINARY",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""
@@ -30,7 +30,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Checked: ERC/DRC + all outputs",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --stage CHECKED",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""
@@ -42,7 +42,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Checked: default + every variant",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED --all-variants",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --stage CHECKED --all-variants",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""
@@ -54,7 +54,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Checked + visual diff vs last tag",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --stage CHECKED --diff",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --stage CHECKED --diff",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""
@@ -66,7 +66,7 @@
       "type": "special_execute",
       "settings": {
         "description": "Release: bump version from CHANGELOG, archive",
-        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/kirls/kirls.py\" --project \"${KIPRJMOD}\" --release auto",
+        "command": "python3 \"${KICAD10_3RD_PARTY}/plugins/com_github_mohamoudali12_kirelease/kirelease.py\" --project \"${KIPRJMOD}\" --release auto",
         "ignore_exit_code": false,
         "record_output": true,
         "output_path": ""

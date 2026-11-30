@@ -1,0 +1,42 @@
+{
+    "$schema": "https://go.kicad.org/pcm/schemas/v2",
+    "name": "KiPI-SI",
+    "description": "Power and signal integrity in 3D: DC IR drop, current density, thermal, PDN impedance, coupled noise and eye diagrams.",
+    "description_full": "KiPI-SI reads your board's copper, stackup, pads, vias and parts, meshes the copper, and solves what happens on it. Four analysis modes share one board model, one 3D view and one setup file:\n\n- DC: voltage drop, current density, via currents and electro-thermal co-simulation\n- AC: power distribution network impedance over frequency, as seen by each chip\n- Coupled noise: switching regulator noise coupled onto signal traces\n- SI: transmission-line signal integrity and eye diagrams for high-speed links\n\nEvery result is drawn on a rotatable 3D model of the board, checked PASS/FAIL against your limits, and written to a report.\n\nClick the KiPI-SI button in the PCB editor. KiCad creates the plugin's Python environment and installs its dependencies (PySide6, NumPy, SciPy, PyVista and others) the first time; this needs an internet connection and can take a few minutes. Requires the KiCad API server (Preferences > Plugins > Enable KiCad API).\n\nKiPI-SI is a fork of KiPI by Drew Maatman (https://github.com/drewsum/KiPI), extended with signal integrity. Status: alpha; treat results as engineering estimates.",
+    "identifier": "com.github.mohamoudali12.kipi-si",
+    "type": "plugin",
+    "author": {
+        "name": "Drew Maatman",
+        "contact": {
+            "web": "https://github.com/drewsum/KiPI"
+        }
+    },
+    "maintainer": {
+        "name": "Mohamoud Ali",
+        "contact": {
+            "github": "https://github.com/MohamoudAli12"
+        }
+    },
+    "license": "GPL-3.0-or-later",
+    "resources": {
+        "homepage": "https://github.com/MohamoudAli12/KiPI-SI",
+        "issues": "https://github.com/MohamoudAli12/KiPI-SI/issues",
+        "documentation": "https://mohamoudali12.github.io/KiPI-SI/"
+    },
+    "tags": [
+        "power-integrity",
+        "signal-integrity",
+        "simulation",
+        "pdn",
+        "ir-drop",
+        "thermal"
+    ],
+    "versions": [
+        {
+            "version": "0.9.3",
+            "status": "testing",
+            "kicad_version": "9.0",
+            "runtime": "ipc"
+        }
+    ]
+}

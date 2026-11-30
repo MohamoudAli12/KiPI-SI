@@ -896,12 +896,12 @@
     ]
   ],
   "text_variables": {
-    "ASSEMBLY_NOTES": "(run kirls.py --sync-vars to preview the notes)",
+    "ASSEMBLY_NOTES": "(run kirelease.py --sync-vars to preview the notes)",
     "AUTHOR": "Mohamoud Ali",
     "BOARD_NAME": "${TITLE}",
     "COMMENT1": "COMMENT",
     "COMPANY": "COMPANY",
-    "FABRICATION_NOTES": "(run kirls.py --sync-vars to preview the notes)",
+    "FABRICATION_NOTES": "(run kirelease.py --sync-vars to preview the notes)",
     "GIT_HASH_SHORT": "-",
     "PCB_PN": "A",
     "PCB_REV": "0.1.0",
